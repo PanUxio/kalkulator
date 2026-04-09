@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0c10;
+      --panel:    #11151e;
+      --border:   #1e2a3a;
+      --accent:   #00d4ff;
+      --accent2:  #ff6b35;
+      --green:    #00ff88;
+      --text:     #cce8ff;
+      --muted:    #4a6a8a;
+      --btn-bg:   #141c28;
+      --btn-hover:#1a2438;
+      --btn-op:   #0d1a2a;
+      --shadow:   0 0 20px rgba(0,212,255,0.15);
+      --font-mono: 'Share Tech Mono', monospace;
+      --font-ui:   'Exo 2', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-ui);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* animated grid background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: gridMove 20s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes gridMove {
+      0%   { background-position: 0 0; }
+      100% { background-position: 40px 40px; }
+    }
+
+    #root { position: relative; z-index: 1; }
+
+    .calc-wrapper {
+      width: 360px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(0,212,255,0.1);
+      overflow: hidden;
+    }
+
+    /* ── HEADER ── */
+    .calc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .calc-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.8;
+    }
+    .mode-tabs {
+      display: flex;
+      gap: 4px;
+    }
+    .mode-tab {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      padding: 4px 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .mode-tab.active {
+      background: rgba(0,212,255,0.12);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── DISPLAY ── */
+    .display {
+      padding: 20px 22px 14px;
+      min-height: 110px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+    }
+    .display::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 22px; right: 22px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.4;
+    }
+    .display-history {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 18px;
+      text-align: right;
+      margin-bottom: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .display-main {
+      font-family: var(--font-mono);
+      font-size: 38px;
+      font-weight: 400;
+      color: var(--text);
+      text-align: right;
+      line-height: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: color 0.2s;
+    }
+    .display-main.result { color: var(--green); }
+    .display-main.error  { color: var(--accent2); font-size: 22px; }
+    .display-memory {
+      font-size: 10px;
+      color: var(--accent);
+      text-align: left;
+      letter-spacing: 2px;
+      min-height: 14px;
+      margin-top: 6px;
+      opacity: 0.7;
+    }
+
+    /* ── BUTTONS ── */
+    .btn-grid {
+      display: grid;
+      gap: 1px;
+      padding: 1px;
+      background: var(--border);
+    }
+    .btn-grid.standard  { grid-template-columns: repeat(4, 1fr); }
+    .btn-grid.sci       { grid-template-columns: repeat(5, 1fr); }
+    .btn-grid.conv      { grid-template-columns: repeat(1, 1fr); }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 58px;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 400;
+      background: var(--btn-bg);
+      border: none;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, transform 0.08s;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at center, rgba(0,212,255,0.25) 0%, transparent 70%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .btn:hover { background: var(--btn-hover); }
+    .btn:active { transform: scale(0.95); }
+    .btn:active::after { opacity: 1; }
+
+    .btn.op    { color: var(--accent); background: var(--btn-op); }
+    .btn.op:hover { background: rgba(0,212,255,0.1); }
+    .btn.eq    { background: var(--accent); color: #000; font-weight: 700; font-size: 20px; }
+    .btn.eq:hover { background: #33ddff; }
+    .btn.clear { color: var(--accent2); }
+    .btn.fn    { font-size: 12px; color: #a0c4e0; font-family: var(--font-mono); }
+    .btn.fn:hover { color: var(--green); }
+    .btn.mem   { font-size: 11px; color: var(--accent); font-family: var(--font-mono); letter-spacing: 0.5px; }
+    .btn.span2 { grid-column: span 2; }
+
+    /* ── SCIENTIFIC EXTRA ── */
+    .sci-row {
+      display: grid;
+      grid-template-columns: repeat(5,1fr);
+      gap: 1px;
+      background: var(--border);
+    }
+
+    /* ── CONVERTER ── */
+    .converter {
+      padding: 16px 18px;
+    }
+    .conv-group {
+      margin-bottom: 14px;
+    }
+    .conv-label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .conv-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .conv-input {
+      flex: 1;
+      background: var(--btn-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .conv-input:focus { border-color: var(--accent); }
+    .conv-select {
+      background: var(--btn-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      padding: 10px 10px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .conv-select:focus { border-color: var(--accent); }
+    .conv-arrow {
+      color: var(--accent);
+      font-size: 18px;
+    }
+    .conv-category {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .conv-cat-btn {
+      background: var(--btn-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      padding: 5px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: var(--font-ui);
+    }
+    .conv-cat-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .conv-cat-btn.active {
+      background: rgba(0,212,255,0.12);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── HISTORY PANEL ── */
+    .history-panel {
+      padding: 10px 18px 16px;
+      border-top: 1px solid var(--border);
+    }
+    .history-title {
+      font-size: 9px;
+      letter-spacing: 3px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .history-list {
+      max-height: 90px;
+      overflow-y: auto;
+    }
+    .history-list::-webkit-scrollbar { width: 3px; }
+    .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(30,42,58,0.5);
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .history-item:hover { color: var(--accent); }
+    .history-expr { color: var(--muted); }
+    .history-val  { color: var(--text); }
+
+    /* ── FOOTER ── */
+    .calc-footer {
+      padding: 8px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+    }
+    .rad-deg-toggle {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .rad-deg-toggle button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .rad-deg-toggle button.active {
+      background: rgba(0,212,255,0.12);
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useCallback, useEffect, useRef } = React;
+
+// ─── MATH ENGINE ────────────────────────────────────────────────
+function toRad(x, isDeg) { return isDeg ? x * Math.PI / 180 : x; }
+function fromRad(x, isDeg) { return isDeg ? x * 180 / Math.PI : x; }
+
+function evaluate(expr, isDeg) {
+  try {
+    let e = expr
+      .replace(/π/g, Math.PI)
+      .replace(/e(?![xX])/g, Math.E)
+      .replace(/\^/g, '**')
+      .replace(/×/g, '*')
+      .replace(/÷/g, '/')
+      .replace(/√\(([^)]+)\)/g, (_, n) => `Math.sqrt(${n})`)
+      .replace(/sin\(([^)]+)\)/g, (_, n) => `Math.sin(toRad(${n},${isDeg}))`)
+      .replace(/cos\(([^)]+)\)/g, (_, n) => `Math.cos(toRad(${n},${isDeg}))`)
+      .replace(/tan\(([^)]+)\)/g, (_, n) => `Math.tan(toRad(${n},${isDeg}))`)
+      .replace(/asin\(([^)]+)\)/g, (_, n) => `fromRad(Math.asin(${n}),${isDeg})`)
+      .replace(/acos\(([^)]+)\)/g, (_, n) => `fromRad(Math.acos(${n}),${isDeg})`)
+      .replace(/atan\(([^)]+)\)/g, (_, n) => `fromRad(Math.atan(${n}),${isDeg})`)
+      .replace(/log\(([^)]+)\)/g, (_, n) => `Math.log10(${n})`)
+      .replace(/ln\(([^)]+)\)/g, (_, n) => `Math.log(${n})`)
+      .replace(/abs\(([^)]+)\)/g, (_, n) => `Math.abs(${n})`)
+      .replace(/floor\(([^)]+)\)/g, (_, n) => `Math.floor(${n})`)
+      .replace(/ceil\(([^)]+)\)/g, (_, n) => `Math.ceil(${n})`)
+      .replace(/round\(([^)]+)\)/g, (_, n) => `Math.round(${n})`)
+      .replace(/factorial\(([^)]+)\)/g, (_, n) => `factorial(${n})`)
+      .replace(/(\d+)!/g, 'factorial($1)');
+
+    // eslint-disable-next-line no-new-func
+    const fn = new Function('toRad','fromRad','factorial',`"use strict"; return (${e})`);
+    const result = fn(toRad, fromRad, factorial);
+    if (!isFinite(result)) return { error: 'Nieskończoność' };
+    if (isNaN(result))     return { error: 'Błąd obliczenia' };
+    return { result };
+  } catch {
+    return { error: 'Błąd wyrażenia' };
+  }
+}
+
+function factorial(n) {
+  n = Math.round(n);
+  if (n < 0) return NaN;
+  if (n > 170) return Infinity;
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+function fmt(n) {
+  if (Math.abs(n) >= 1e15 || (Math.abs(n) < 1e-9 && n !== 0)) {
+    return n.toExponential(6).replace(/\.?0+e/, 'e');
+  }
+  const s = parseFloat(n.toPrecision(12)).toString();
+  return s;
+}
+
+// ─── UNIT CONVERTER ─────────────────────────────────────────────
+const UNITS = {
+  Długość: {
+    m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344,
+    yd: 0.9144, ft: 0.3048, in: 0.0254, nm: 1e-9,
+  },
+  Masa: {
+    kg: 1, g: 0.001, mg: 1e-6, lb: 0.453592, oz: 0.0283495,
+    t: 1000, st: 6.35029,
+  },
+  Temperatura: {}, // special
+  Prędkość: {
+    'm/s': 1, 'km/h': 1/3.6, mph: 0.44704, kn: 0.514444, 'ft/s': 0.3048,
+  },
+  Powierzchnia: {
+    'm²': 1, 'km²': 1e6, 'cm²': 0.0001, ha: 10000, ac: 4046.86, 'ft²': 0.0929, 'in²': 0.000645,
+  },
+  Objętość: {
+    L: 1, mL: 0.001, 'm³': 1000, gal: 3.78541, pt: 0.473176, fl_oz: 0.0295735, cup: 0.236588,
+  },
+};
+
+function convertTemp(val, from, to) {
+  let c;
+  if      (from === '°C') c = val;
+  else if (from === '°F') c = (val - 32) * 5/9;
+  else if (from === 'K')  c = val - 273.15;
+  else if (from === '°R') c = (val - 491.67) * 5/9;
+  if      (to   === '°C') return c;
+  else if (to   === '°F') return c * 9/5 + 32;
+  else if (to   === 'K')  return c + 273.15;
+  else if (to   === '°R') return (c + 273.15) * 9/5;
+}
+
+// ─── STANDARD BUTTONS ───────────────────────────────────────────
+const STD_BUTTONS = [
+  // row 0
+  { label:'MC',  type:'mem',   val:'mc'  }, { label:'MR',  type:'mem', val:'mr'  },
+  { label:'M+',  type:'mem',   val:'m+'  }, { label:'M-',  type:'mem', val:'m-'  },
+  // row 1
+  { label:'C',   type:'clear', val:'clear' }, { label:'±',  type:'fn',  val:'neg'  },
+  { label:'%',   type:'fn',    val:'%'    }, { label:'÷',  type:'op',  val:'÷'   },
+  // row 2
+  { label:'7',   type:'digit'  }, { label:'8', type:'digit' }, { label:'9', type:'digit' },
+  { label:'×',   type:'op',    val:'×'   },
+  // row 3
+  { label:'4',   type:'digit'  }, { label:'5', type:'digit' }, { label:'6', type:'digit' },
+  { label:'-',   type:'op',    val:'-'   },
+  // row 4
+  { label:'1',   type:'digit'  }, { label:'2', type:'digit' }, { label:'3', type:'digit' },
+  { label:'+',   type:'op',    val:'+'   },
+  // row 5
+  { label:'0',   type:'digit', span:2    }, { label:'.', type:'digit' },
+  { label:'=',   type:'eq'    },
+];
+
+const SCI_EXTRA = [
+  [
+    { label:'sin',   type:'fn', val:'sin('  }, { label:'cos',  type:'fn', val:'cos('  },
+    { label:'tan',   type:'fn', val:'tan('  }, { label:'asin', type:'fn', val:'asin(' },
+    { label:'acos',  type:'fn', val:'acos(' },
+  ],[
+    { label:'xʸ',    type:'fn', val:'^'     }, { label:'√',    type:'fn', val:'√('   },
+    { label:'log',   type:'fn', val:'log('  }, { label:'ln',   type:'fn', val:'ln('  },
+    { label:'n!',    type:'fn', val:'!'     },
+  ],[
+    { label:'(',     type:'fn', val:'('     }, { label:')',     type:'fn', val:')'    },
+    { label:'π',     type:'fn', val:'π'    }, { label:'e',     type:'fn', val:'e'    },
+    { label:'abs',   type:'fn', val:'abs(' },
+  ]
+];
+
+// ─── MAIN APP ────────────────────────────────────────────────────
+function App() {
+  const [mode, setMode]       = useState('standard'); // standard | sci | conv
+  const [input, setInput]     = useState('0');
+  const [history, setHistory] = useState('');
+  const [memory, setMemory]   = useState(null);
+  const [isResult, setIsResult] = useState(false);
+  const [isError, setIsError]   = useState(false);
+  const [isDeg, setIsDeg]       = useState(true);
+  const [calcHistory, setCalcHistory] = useState([]);
+
+  // Converter state
+  const [convCat,    setConvCat]    = useState('Długość');
+  const [convFrom,   setConvFrom]   = useState('m');
+  const [convTo,     setConvTo]     = useState('km');
+  const [convVal,    setConvVal]    = useState('');
+  const [convResult, setConvResult] = useState('');
+
+  // ── KEYBOARD ──
+  useEffect(() => {
+    const handler = (e) => {
+      if (mode === 'conv') return;
+      const k = e.key;
+      if (/[0-9]/.test(k))         handleInput(k, 'digit');
+      else if (k === '.')          handleInput('.', 'digit');
+      else if (k === '+')          handleInput('+', 'op');
+      else if (k === '-')          handleInput('-', 'op');
+      else if (k === '*')          handleInput('×', 'op');
+      else if (k === '/')          { e.preventDefault(); handleInput('÷', 'op'); }
+      else if (k === 'Enter' || k === '=') handleEq();
+      else if (k === 'Backspace')  handleBackspace();
+      else if (k === 'Escape')     handleClear();
+      else if (k === '(')          handleInput('(', 'fn');
+      else if (k === ')')          handleInput(')', 'fn');
+      else if (k === '%')          handleInput('%', 'fn');
+      else if (k === '^')          handleInput('^', 'fn');
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  });
+
+  const handleClear = useCallback(() => {
+    setInput('0'); setHistory(''); setIsResult(false); setIsError(false);
+  }, []);
+
+  const handleBackspace = useCallback(() => {
+    if (isResult) { setInput('0'); setIsResult(false); return; }
+    setInput(p => p.length > 1 ? p.slice(0,-1) : '0');
+  }, [isResult]);
+
+  const handleInput = useCallback((val, type) => {
+    setIsError(false);
+    setInput(prev => {
+      let next = prev;
+
+      if (type === 'digit') {
+        if (val === '.' && prev.includes('.') && !/[+\-×÷^(]/.test(prev)) return prev;
+        if (isResult) { setIsResult(false); return val === '.' ? '0.' : val; }
+        if (prev === '0' && val !== '.') return val;
+        return prev + val;
+      }
+
+      if (type === 'op') {
+        setIsResult(false);
+        // replace trailing op
+        if (/[+\-×÷]$/.test(prev)) return prev.slice(0,-1) + val;
+        return prev + val;
+      }
+
+      if (type === 'fn') {
+        setIsResult(false);
+        if (val === '%') {
+          const n = parseFloat(prev);
+          if (!isNaN(n)) return fmt(n / 100);
+          return prev;
+        }
+        if (val === 'neg') {
+          if (prev.startsWith('-')) return prev.slice(1);
+          return '-' + prev;
+        }
+        if (val === '!') return prev + '!';
+        return prev + val;
+      }
+
+      return next;
+    });
+  }, [isResult]);
+
+  const handleEq = useCallback(() => {
+    const expr = input;
+    const { result, error } = evaluate(expr, isDeg);
+    if (error) {
+      setIsError(true);
+      setInput(error);
+      setHistory('');
+    } else {
+      const r = fmt(result);
+      setHistory(expr + ' =');
+      setInput(r);
+      setIsResult(true);
+      setCalcHistory(h => [{ expr, val: r }, ...h].slice(0, 20));
+    }
+  }, [input, isDeg]);
+
+  // Memory
+  const handleMem = useCallback((op) => {
+    const cur = parseFloat(input) || 0;
+    if (op === 'mc') setMemory(null);
+    else if (op === 'mr') { if (memory !== null) { setInput(fmt(memory)); setIsResult(true); } }
+    else if (op === 'm+') setMemory(m => (m || 0) + cur);
+    else if (op === 'm-') setMemory(m => (m || 0) - cur);
+  }, [input, memory]);
+
+  const handleBtn = useCallback((btn) => {
+    if (btn.type === 'mem')   handleMem(btn.val);
+    else if (btn.type === 'clear') {
+      if (input !== '0' && !isResult) { setInput('0'); setIsResult(false); }
+      else handleClear();
+    }
+    else if (btn.type === 'eq') handleEq();
+    else handleInput(btn.val ?? btn.label, btn.type);
+  }, [handleMem, handleEq, handleInput, handleClear, input, isResult]);
+
+  // ── CONVERTER LOGIC ──
+  const unitNames = convCat === 'Temperatura'
+    ? ['°C','°F','K','°R']
+    : Object.keys(UNITS[convCat] || {});
+
+  useEffect(() => {
+    const first = unitNames[0], second = unitNames[1];
+    setConvFrom(first); setConvTo(second); setConvVal(''); setConvResult('');
+  }, [convCat]);
+
+  const doConvert = (val, from, to) => {
+    const n = parseFloat(val);
+    if (isNaN(n)) { setConvResult(''); return; }
+    let r;
+    if (convCat === 'Temperatura') {
+      r = convertTemp(n, from, to);
+    } else {
+      const fac = UNITS[convCat];
+      r = n * fac[from] / fac[to];
+    }
+    setConvResult(isFinite(r) ? parseFloat(r.toPrecision(10)).toString() : 'Błąd');
+  };
+
+  const displayClass = ['display-main', isResult ? 'result' : '', isError ? 'error' : ''].join(' ').trim();
+  const clearLabel = (input !== '0' && !isResult && input.length > 0) ? 'CE' : 'C';
+
+  return (
+    <div className="calc-wrapper">
+      <div className="calc-header">
+        <span className="calc-title">KALKULATOR PRO</span>
+        <div className="mode-tabs">
+          {['standard','sci','conv'].map(m => (
+            <button key={m} className={`mode-tab${mode===m?' active':''}`}
+              onClick={() => setMode(m)}>
+              {m === 'standard' ? 'STD' : m === 'sci' ? 'SCI' : 'CONV'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {mode !== 'conv' && (
+        <>
+          <div className="display">
+            {memory !== null && <div className="display-memory">M: {fmt(memory)}</div>}
+            <div className="display-history">{history}</div>
+            <div className={displayClass}>{input}</div>
+          </div>
+
+          {mode === 'sci' && SCI_EXTRA.map((row, ri) => (
+            <div key={ri} className="sci-row">
+              {row.map((btn, bi) => (
+                <button key={bi} className="btn fn"
+                  onClick={() => handleInput(btn.val, 'fn')}>{btn.label}</button>
+              ))}
+            </div>
+          ))}
+
+          <div className="btn-grid standard">
+            {STD_BUTTONS.map((btn, i) => {
+              const cls = ['btn', btn.type === 'op' ? 'op' : '',
+                btn.type === 'eq' ? 'eq' : '', btn.type === 'fn' ? 'fn' : '',
+                btn.type === 'mem' ? 'mem' : '', btn.type === 'clear' ? 'clear' : '',
+                btn.span ? `span${btn.span}` : ''].filter(Boolean).join(' ');
+              const label = btn.type === 'clear' ? clearLabel : btn.label;
+              return (
+                <button key={i} className={cls}
+                  style={btn.span ? { gridColumn:`span ${btn.span}` } : {}}
+                  onClick={() => handleBtn(btn)}>{label}</button>
+              );
+            })}
+          </div>
+
+          {calcHistory.length > 0 && (
+            <div className="history-panel">
+              <div className="history-title">Historia</div>
+              <div className="history-list">
+                {calcHistory.map((h, i) => (
+                  <div key={i} className="history-item"
+                    onClick={() => { setInput(h.val); setIsResult(true); }}>
+                    <span className="history-expr">{h.expr}</span>
+                    <span className="history-val">{h.val}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="calc-footer">
+            <div className="rad-deg-toggle">
+              <button className={isDeg ? '' : 'active'} onClick={() => setIsDeg(false)}>RAD</button>
+              <button className={isDeg ? 'active' : ''} onClick={() => setIsDeg(true)}>DEG</button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {mode === 'conv' && (
+        <div className="converter">
+          <div className="conv-category">
+            {Object.keys(UNITS).concat(['Temperatura']).map(cat => (
+              <button key={cat}
+                className={`conv-cat-btn${convCat===cat?' active':''}`}
+                onClick={() => setConvCat(cat)}>{cat}</button>
+            ))}
+          </div>
+          <div className="conv-group">
+            <div className="conv-label">Z</div>
+            <div className="conv-row">
+              <input className="conv-input" type="number" placeholder="Wartość"
+                value={convVal}
+                onChange={e => { setConvVal(e.target.value); doConvert(e.target.value, convFrom, convTo); }} />
+              <select className="conv-select" value={convFrom}
+                onChange={e => { setConvFrom(e.target.value); doConvert(convVal, e.target.value, convTo); }}>
+                {unitNames.map(u => <option key={u}>{u}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={{textAlign:'center', color:'var(--accent)', fontSize:'22px', marginBottom:'10px'}}>↓</div>
+          <div className="conv-group">
+            <div className="conv-label">Na</div>
+            <div className="conv-row">
+              <input className="conv-input" type="number" placeholder="Wynik" readOnly value={convResult}
+                style={{color:'var(--green)'}} />
+              <select className="conv-select" value={convTo}
+                onChange={e => { setConvTo(e.target.value); doConvert(convVal, convFrom, e.target.value); }}>
+                {unitNames.map(u => <option key={u}>{u}</option>)}
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
